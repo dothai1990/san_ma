@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Săn Ma</string>
+    <!-- Standalone build only -->
+    <string name="notif_channel">Máy chủ game</string>
+    <string name="notif_title">Săn Ma đang chạy</string>
+    <string name="notif_text">Chạm để quay lại game</string>
+    <string name="notif_stop">Tắt</string>
+    <string name="msg_no_chrome">Máy chưa có Chrome. Cài Chrome rồi mở lại Săn Ma.</string>
+    <string name="msg_server_fail">Chưa mở được game. Thử mở lại app.</string>
+</resources>

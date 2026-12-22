@@ -1,0 +1,4 @@
+*.apk
+*.log
+*.out
+!san-ma.apk

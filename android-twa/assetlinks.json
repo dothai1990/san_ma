@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.sanma.game",
+      "sha256_cert_fingerprints": [
+        "73:1C:EF:47:56:65:9B:BC:97:BB:12:95:34:B1:4E:7E:81:B1:EE:9E:8C:91:69:B4:A1:5F:A9:94:B7:2C:B9:AF"
+      ]
+    }
+  }
+]

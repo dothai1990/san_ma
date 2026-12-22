@@ -1,0 +1,127 @@
+import javax.inject.Inject
+
+plugins {
+    id 'com.android.application'
+}
+
+// Copies <repo>/game into <outputDir>/game for the APK assets. A real task class (not Sync) because
+// AGP's addGeneratedSourceDirectory needs a DirectoryProperty output.
+abstract class CopyGameAssets extends DefaultTask {
+    @InputDirectory
+    @PathSensitive(PathSensitivity.RELATIVE)
+    abstract DirectoryProperty getGameDir()
+
+    @OutputDirectory
+    abstract DirectoryProperty getOutputDir()
+
+    @Inject
+    abstract FileSystemOperations getFs()
+
+    @TaskAction
+    void copy() {
+        fs.sync { spec ->
+            spec.from(gameDir) { it.exclude '**/_docs/**', '**/*.md' } // docs and notes stay out of the APK
+            spec.into(outputDir.dir('game'))
+        }
+    }
+}
+
+// -PtwaStandalone=true: the APK carries the game and serves it from 127.0.0.1 (no URL needed).
+def standalone = (project.findProperty('twaStandalone') ?: 'false').toString() == 'true'
+// Port the local server tries first (it may move up two ports if busy; MainActivity uses the real one).
+def localPort = 47651
+
+// Start URL comes from -PtwaUrl; its origin is also written into the asset statement.
+def twaUrl = standalone ? "http://127.0.0.1:${localPort}/game/".toString()
+        : (project.findProperty('twaUrl') ?: 'https://example.github.io/san-ma/game/').toString()
+def twaUri = new URI(twaUrl)
+// -PtwaAllowLocal=true permits http://localhost test builds (phone reaches the PC via `adb reverse`)
+def allowLocal = (project.findProperty('twaAllowLocal') ?: 'false').toString() == 'true'
+def isLocal = allowLocal && twaUri.scheme == 'http' && (twaUri.host == 'localhost' || twaUri.host == '127.0.0.1')
+if (!standalone && ((twaUri.scheme != 'https' && !isLocal) || twaUri.host == null)) {
+    throw new GradleException("twaUrl must be an https URL, got: ${twaUrl}")
+}
+def twaOrigin = "${twaUri.scheme}://${twaUri.host}" + (twaUri.port > 0 ? ":${twaUri.port}" : '')
+
+def ksProps = new Properties()
+def ksFile = rootProject.file('keystore/keystore.properties')
+if (ksFile.exists()) {
+    ksFile.withInputStream { ksProps.load(it) }
+}
+
+android {
+    // namespace = package of R and of the standalone Java classes; applicationId is the installed package id.
+    namespace 'vn.sanma.game'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId = (project.findProperty('twaPackage') ?: 'vn.sanma.game').toString()
+        minSdk 21
+        targetSdk 34
+        versionCode = (project.findProperty('twaVersionCode') ?: '1').toString().toInteger()
+        versionName = (project.findProperty('twaVersionName') ?: '1.0').toString()
+
+        manifestPlaceholders = [twaHost: twaUri.host]
+        resValue 'string', 'default_url', twaUrl
+        resValue 'string', 'asset_statements',
+            '[{ \\"relation\\": [\\"delegate_permission/common.handle_all_urls\\"], ' +
+            '\\"target\\": {\\"namespace\\": \\"web\\", \\"site\\": \\"' + twaOrigin + '\\"}}]'
+    }
+
+    signingConfigs {
+        release {
+            if (ksFile.exists()) {
+                storeFile rootProject.file("keystore/${ksProps['storeFile']}")
+                storePassword ksProps['storePassword']
+                keyAlias ksProps['keyAlias']
+                keyPassword ksProps['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ksFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
+    }
+
+    if (standalone) {
+        sourceSets {
+            main {
+                // Standalone replaces the manifest and adds the server/launcher Java code
+                manifest.srcFile 'src/standalone/AndroidManifest.xml'
+                java.srcDir 'src/standalone/java'
+            }
+        }
+    }
+
+    // Lint downloads extra artifacts and adds minutes; the shell has no real code to lint.
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+}
+
+if (standalone) {
+    // Single source of truth stays in <repo>/game; it is copied into the generated assets at build time.
+    def copyGameAssets = tasks.register('copyGameAssets', CopyGameAssets) {
+        gameDir.set(rootProject.layout.projectDirectory.dir('../game'))
+    }
+    androidComponents {
+        onVariants(selector().all()) { variant ->
+            variant.sources.assets?.addGeneratedSourceDirectory(copyGameAssets, CopyGameAssets::getOutputDir)
+        }
+    }
+}

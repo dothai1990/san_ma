@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#2a1d33">
+<title>Săn ma</title>
+<style>
+:root{--ink:#2b1b14;--paper:#fff7ea;--coral:#ff5a5f;--coral-d:#d93f45}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#1a1220;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%}
+
+#start{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;color:var(--paper);
+  background:radial-gradient(ellipse at 50% 30%,#6b4a62 0,#2f2038 55%,#1a1220 100%)}
+#start[hidden]{display:none}
+#start h1{margin:0;font-size:clamp(46px,16vw,84px);letter-spacing:.01em;line-height:1;text-shadow:0 4px 0 rgba(0,0,0,.35)}
+#start p{margin:0;font-size:clamp(16px,4.6vw,20px);opacity:.85;max-width:20em}
+#start p#note{min-height:1.4em;color:#ffd9a8}
+.btn{appearance:none;border:0;border-radius:999px;padding:16px 44px;font:inherit;font-size:20px;font-weight:700;color:#fff;background:var(--coral);box-shadow:0 5px 0 var(--coral-d),0 10px 24px rgba(0,0,0,.35);cursor:pointer}
+.btn:active{transform:translateY(3px);box-shadow:0 2px 0 var(--coral-d),0 4px 12px rgba(0,0,0,.35)}
+.btn:disabled{opacity:.6;cursor:default}
+.btn.alt{background:transparent;box-shadow:inset 0 0 0 2px rgba(255,247,234,.6);color:var(--paper);font-size:17px;padding:12px 28px}
+.btn[hidden]{display:none}
+
+/* HUD root = WebXR dom-overlay root; keep it transparent and let touches through by default */
+#hud{position:fixed;inset:0;z-index:5;pointer-events:none;color:#fff;font-weight:600}
+#hud[hidden]{display:none}
+#hint{position:absolute;left:50%;top:max(18px,env(safe-area-inset-top));transform:translateX(-50%);max-width:90%;padding:9px 18px;border-radius:999px;background:rgba(30,20,38,.62);font-size:16px;text-align:center;transition:opacity .5s}
+#hint.off{opacity:0}
+
+#err{position:fixed;left:0;right:0;bottom:0;z-index:99;display:none;max-height:40%;overflow:auto;margin:0;padding:8px 12px;background:#b00020;color:#fff;font:12px/1.4 monospace;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+
+<div id="hud" hidden>
+  <div id="hint"></div>
+</div>
+
+<div id="start">
+  <h1>Săn ma</h1>
+  <p>Tìm và bắt ma ngay trong nhà bạn.</p>
+  <p id="note"></p>
+  <button class="btn" id="go" type="button">Bắt đầu</button>
+  <button class="btn alt" id="sim" type="button" hidden>Chơi thử</button>
+</div>
+<pre id="err"></pre>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}
+</script>
+<script>
+// Dev aid: show script errors on the page (the module may fail before any of our code runs).
+function showErr(m){var b=document.getElementById('err');b.style.display='block';b.textContent+=m+'\n';}
+window.addEventListener('error',function(e){showErr(e.message||e);});
+window.addEventListener('unhandledrejection',function(e){showErr(String(e.reason));});
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

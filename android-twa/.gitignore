@@ -1,0 +1,9 @@
+# secrets and build output
+keystore/
+build/
+app/build/
+.gradle/
+local.properties
+*.apk
+*.aab
+.idea/

@@ -1,0 +1,15 @@
+# signing keys and passwords: never commit (back them up separately)
+android-twa/keystore/
+*.jks
+*.keystore
+keystore.properties
+# build outputs / caches
+**/build/
+android-twa/.gradle/
+android-twa/local.properties
+__pycache__/
+*.class
+# logs and local-only test APK
+dist/*.log
+dist/*.out
+dist/san-ma-local.apk

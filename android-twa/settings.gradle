@@ -1,0 +1,17 @@
+// Maven Central itself (repo.maven.apache.org) answers 503 for jars on this network;
+// Google's public mirror of Central works. On another network you can swap in mavenCentral().
+pluginManagement {
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        maven { url 'https://maven-central.storage-download.googleapis.com/maven2' }
+    }
+}
+rootProject.name = "san-ma-twa"
+include ":app"
