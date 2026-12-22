@@ -1,6 +1,6 @@
 // Entry: start screen -> AR session (or simulator) -> shared world + game. URL params (see game/README.md):
 // ?sim=1 simulator, &autostart=1 skip the button (sim only), &debug=1 draw seen floor, &auto=1 test bot (sim only),
-// &seed=N deterministic Math.random, &boss=goi|dongho|baitap|dua|choi force a boss, &bossnow=1 start at the boss, &hp=N start HP, &nofire=1 bot never shoots (lose run), &speed=K time scale, &ff=N logic steps per frame (fast headless runs), &freeze=T stop time at T seconds (screenshots), &lift=T / &trackloss=T fake stairs / lost tracking in the simulator (pause guard tests), &warmup=0 skip the shader warm-up.
+// &seed=N deterministic Math.random, &boss=goi|dongho|baitap|dua|choi force a boss, &bossnow=1 start at the boss, &hp=N start HP, &nofire=1 bot never shoots (lose run), &speed=K time scale, &ff=N logic steps per frame (fast headless runs), &freeze=T stop time at T seconds (screenshots), &lift=T / &trackloss=T fake stairs / lost tracking in the simulator (pause guard tests), &warmup=0 skip the shader warm-up, &simfloor=rect|rays|none &floorofs=H &headh=H phone mimic (sim.js), &debug=1 also shows the debug panel (long press on the HP bar toggles it on the phone).
 import { createWorld } from './world.js';
 import { arSupported, startAR } from './xr.js';
 import { createSim } from './sim.js';
@@ -9,6 +9,7 @@ import { createAudio } from './audio.js';
 import { createGame } from './game.js';
 import { createAutopilot } from './autopilot.js';
 import { warmUp } from './warmup.js';
+import { createDebugPanel } from './debug.js';
 
 const q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -21,7 +22,7 @@ if (!Number.isNaN(seed)) {
 const startEl = $('start'), hudEl = $('hud'), goBtn = $('go'), simBtn = $('sim'), noteEl = $('note'), hintEl = $('hint');
 
 const audio = createAudio();
-let world = null, game = null, sim = null, running = false;
+let world = null, game = null, sim = null, running = false, dbgPanel = null;
 
 function ensureWorld() {
   if (!world) {
@@ -49,6 +50,7 @@ function enterGame() {
 
 function leaveGame() {
   running = false;
+  if (dbgPanel) { dbgPanel.dispose(); dbgPanel = null; }
   if (game) { game.dispose(); game = null; }
   world.floor.clear();
   hudEl.hidden = true;
@@ -67,6 +69,7 @@ async function runSim() {
   const hp = parseInt(q.get('hp') || '', 10);
   game = createGame({ world: w, hudEl, audio, startHp: hp > 0 ? Math.min(100, hp) : 100 });
   window.game = game;
+  dbgPanel = createDebugPanel({ world: w, game, visible: q.get('debug') === '1' });
   game.start();
   if (q.get('bossnow') === '1') game.skipToBoss();
   if (q.get('auto') === '1') {
@@ -87,14 +90,12 @@ async function runAR() {
     throw e;
   }
   enterGame();
-  setHint('Hướng máy xuống sàn và xoay nhẹ.');
+  setHint('Cầm máy nhìn quanh. Ma sắp hiện ra.');
   game = createGame({ world: w, hudEl, audio });
   window.game = game;
+  dbgPanel = createDebugPanel({ world: w, game, visible: q.get('debug') === '1' }); // long press on the HP bar toggles it
   game.start();
-  const off = w.onFrame(() => {
-    if (!running) { off(); return; }
-    if (w.floor.count >= 8) { setHint('Chạm để bắn.'); setTimeout(() => setHint(''), 5000); off(); }
-  });
+  setTimeout(() => { setHint('Chạm để bắn.'); setTimeout(() => setHint(''), 5000); }, 4000);
 }
 
 async function run(mode) {

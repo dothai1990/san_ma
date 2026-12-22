@@ -31,7 +31,7 @@ Xem hình: `design/mau-nhan-vat.html` (nhân vật, boss) và `design/mau-nhan-v
 - **Chỉ 2 khu đã sạch GẦN NHẤT chặn khu mới** (chốt 2026-12-22): khu cũ hơn được thả ra, để nhà nhỏ không bị kẹt. "Cách ≥ 2m" tính với hai khu đó; vẫn cần ≥ 4 bước thật sau GO, xoay tại chỗ không tính.
 - **Tạm dừng**: mất định vị (hiện "Đưa máy chậm lại để máy nhận lại vị trí.") hoặc đi cầu thang / thang máy (độ cao đầu lệch > ~0.3 m quá 0.5 s, hoặc đang di chuyển dọc) thì ma, đạn, đồng hồ đứng yên cho tới khi ổn định lại ~1 giây.
 - Quay về khu đã sạch: vẫn hiện GO, không ra ma.
-- **An toàn**: game **không chỉ đường**, không dụ người chơi tới chỗ chưa thấy (có thể là hố, bậc). Ma chỉ xuất hiện trên sàn camera đã thấy, cách 1–3m, không bên kia chỗ hụt. Người chơi bắn từ chỗ đứng, không bao giờ phải đi tới chỗ ma.
+- **An toàn**: game **không chỉ đường**, không dụ người chơi tới chỗ chưa thấy (có thể là hố, bậc). Ma **xuất hiện tự do giữa không khí** quanh người chơi, cách 1.5–3m, từ đĩa cổng sáng (chốt 2026-12-22); chỉ ma loại sàn (Nấm, Bí Đỏ, Tất Lẻ, Dép, Chăn Bông, Kẹo Mút, Hộp Quà, Điều Khiển, Dây Sạc) ưu tiên trồi từ khe nứt trên sàn khi đã thấy sàn an toàn (cách 1–3m, không bên kia chỗ hụt, không ô lệch độ cao). Vì ma bay tới chứ không dụ người đi, không cần sàn đã thấy mới chơi được. Boss cũng không cần sàn: đứng trên sàn đã thấy nếu có, không thì lơ lửng 4–5m phía trước. Người chơi bắn từ chỗ đứng, không bao giờ phải đi tới chỗ ma. (Chốt 2026-12-22)
 - **Mũi tên báo vị trí ma** chỉ để người chơi **quay tại chỗ** về phía ma, không phải đi tới.
 
 ## 5. Một lượt chơi
@@ -73,8 +73,8 @@ Hết máu bất kỳ lúc nào → thua luôn: màn "GAME OVER"
 Đã bỏ: Ma Trứng Ốp La.
 
 ### 6.2 Xuất hiện và di chuyển
-- Báo trước: **vòng sáng** trên sàn + dấu **"!"**, tiếng cười phát theo hướng.
-- **Khe nứt** mở trên sàn → ma **trồi lên** → **trêu** một chút → **tiến lại chậm**.
+- Báo trước: **vòng sáng** + dấu **"!"**, tiếng cười phát theo hướng. Mặc định (chốt 2026-12-22): vòng là **đĩa cổng đứng giữa không khí** quay mặt về người chơi, cách 1.5–3m, cao từ ngang gối tới quá đầu một chút (khoảng 0.4–2.0m trên sàn ước lượng; chưa biết sàn thì tính theo độ cao đầu). Ma loại sàn: vòng sáng nằm trên sàn khi đã thấy sàn an toàn.
+- **Khe nứt / đĩa cổng** mở → ma **trồi lên** (từ sàn) hoặc **đẩy ra khỏi đĩa** (giữa không khí) → **trêu** một chút → **tiến lại chậm** (ma bay giữ gần nguyên độ cao, nhún nhẹ, từ từ hạ về tầm đầu để chạm được người chơi). Con đầu mỗi khu luôn ở phía trước ±35°, các con sau mọi hướng.
 - **Tốc độ**: ma và boss cử động, tiến lại **chậm, từ từ, lắc lư như zombie trong House of the Dead** (khoảng 0.4–0.7 m/giây, không lao vút). Các nét riêng ở bảng trên (nhảy, lăn, bay…) chỉ là kiểu cử động, vẫn chậm.
 - Ma tới sát mặt: dính kính, **trừ máu** người chơi, mép màn hình chớp đỏ.
 

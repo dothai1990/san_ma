@@ -8,7 +8,6 @@ import {
   bodyUpdate, rigUpdate, clamp01, springIn, auraTex, ringTex, basic,
 } from './characters.js';
 import { disposeTree } from './gfx.js';
-import { FLOOR_HINT } from './spawner.js';
 import { createProjectiles } from './projectiles.js';
 
 // Weak-point hits needed (locked): one-phase bosses 12, Ma Bai Tap 8+8, Vua Dua Dai 7+7+7. One plain bar, no segments.
@@ -99,14 +98,14 @@ function createFight(game, def, id) {
   const bodyR = Math.max(0.6, 0.5 * BODY_H[id] * 0.8 * sc);
   const acts = VOLLEY_ACTS.map(k => ACTS[k]);
 
-  // ---- placement: seen safe floor 3.5-5.5 m ahead. Never on unseen floor: until a spot exists the boss stays hidden
-  // (state 'place': name card + floor hint) and tries again every frame.
+  // ---- placement (chot 2026-12-22: no floor needed): seen safe floor 3.5-5.5 m ahead when there is one, otherwise 4-5 m
+  // straight ahead on the estimated floor level (or ~1.3 m below the head when even that is unknown): "floating". The intro never waits.
   const pos = new THREE.Vector3(), home = new THREE.Vector3();
-  let floorY = 0, placed = false;
+  let floorY = 0, placed = false, floating = false;
   function tryPlace() {
     const spot = place();
     if (!spot) return false;
-    pos.set(spot.x, spot.y, spot.z); home.copy(pos); floorY = spot.y; placed = true;
+    pos.set(spot.x, spot.y, spot.z); home.copy(pos); floorY = spot.y; floating = !!spot.floating; placed = true;
     a.holder.position.copy(pos);
     return true;
   }
@@ -167,7 +166,8 @@ function createFight(game, def, id) {
     get hp() { return S_.hp; }, hpMax: HP_TOTAL[id],
     get phase() { return S_.phase; }, get rage() { return S_.rage; },
     get exposed() { return exposed(); },
-    get hint() { return S_.state === 'place' ? FLOOR_HINT : ''; }, // game.js shows it as the notice line
+    get hint() { return ''; }, // no floor needed any more; game.js still reads it as a notice line
+    get floating() { return floating; },
     get bodyCenter() { return bc; },
     dispose,
   };
@@ -200,7 +200,10 @@ function createFight(game, def, id) {
       const p = floor.pickSpawnPoint(viewer.position, dmin, dmin + 1.5, new THREE.Vector3(), fwd, Math.PI);
       if (p) return p;
     }
-    return null; // no seen safe floor yet
+    // no seen safe floor: float 4-5 m ahead (slightly random sideways), standing height above the estimated floor
+    const d = 4 + rnd(), ang = a0 + (rnd() * 2 - 1) * 12 * D;
+    const y = floor.levelKnown ? floor.level : viewer.position.y - 1.3;
+    return { x: viewer.position.x + Math.sin(ang) * d, y, z: viewer.position.z - Math.cos(ang) * d, floating: true };
   }
 
   // ---- fight logic
@@ -369,10 +372,12 @@ function createFight(game, def, id) {
     // ---- slow shuffle sideways (zombie pace, never toward the player), only on seen safe floor
     if (S_.state !== 'intro' && S_.state !== 'defeat') {
       const sx = home.x + (-f.uz) * Math.sin(t * 0.33) * 0.45, sz = home.z + f.ux * Math.sin(t * 0.33) * 0.45;
-      if (floor.isSafeFloor({ x: sx, z: sz })) { pos.x = sx; pos.z = sz; }
+      if (floating || floor.isSafeFloor({ x: sx, z: sz })) { pos.x = sx; pos.z = sz; }
     }
-    const h = floor.heightAt(pos.x, pos.z);
-    if (!Number.isNaN(h)) floorY += (h - floorY) * Math.min(1, dt * 8);
+    if (!floating) {
+      const h = floor.heightAt(pos.x, pos.z);
+      if (!Number.isNaN(h)) floorY += (h - floorY) * Math.min(1, dt * 8);
+    }
 
     // ---- pose
     S_.flinch = Math.max(0, S_.flinch - dt * 3);

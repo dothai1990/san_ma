@@ -18,10 +18,11 @@ const SPEED_MIN = 0.4, SPEED_MAX = 0.7; // m/s effective speed, always inside th
 const tmpBox = new THREE.Box3(), tmpSize = new THREE.Vector3(), tmpCenter = new THREE.Vector3();
 
 // ctx = { scene, world, floor, hud, audio, hurtPlayer(n, ghost) }
-// opts = { rare, speed }
+// opts = { rare, speed, air } ; air = true: floats in mid-air (no floor under it): pops out of a portal disc, drifts toward the player
 export function createGhost(ctx, def, spawn, opts = {}) {
   const { scene, world, floor, hud, audio } = ctx;
   const rare = !!opts.rare;
+  const air = !!opts.air;
   const hpMax = rare ? 4 : 3;
 
   const a = makeActor(scene, def.build, [0, 0, 0]);
@@ -44,7 +45,7 @@ export function createGhost(ctx, def, spawn, opts = {}) {
 
   const g = {
     def, rare, hp: hpMax, hpMax, name: def.name,
-    state: 'wait', age: 0, floorY: spawn.y,
+    state: 'wait', age: 0, floorY: spawn.y, air, // floorY = height of the feet (air ghosts: wherever they float)
     pos: new THREE.Vector3(spawn.x, spawn.y, spawn.z),
     scale, height: height * scale,
     speed: opts.speed ?? 0.45 + Math.random() * 0.2, // base m/s; the lurch factor (around 1) is applied and the result clamped to 0.4-0.7
@@ -68,10 +69,11 @@ export function createGhost(ctx, def, spawn, opts = {}) {
     return f;
   }
 
-  // Move on seen safe floor only (never over a gap).
+  // Floor ghosts: never onto a SEEN cell at another height (drop / obstacle); unseen floor is fine (the floor right around
+  // the player is never seen). Air ghosts: free.
   function step(mx, mz) {
     const nx = g.pos.x + mx, nz = g.pos.z + mz;
-    if (floor.isSafeXZ(nx, nz)) { g.pos.x = nx; g.pos.z = nz; return true; }
+    if (air || !floor.isBlockedXZ(nx, nz)) { g.pos.x = nx; g.pos.z = nz; return true; }
     return false;
   }
 
@@ -99,13 +101,14 @@ export function createGhost(ctx, def, spawn, opts = {}) {
   g.update = (dt, t) => {
     g.age = t - spawnedAt;
     faceAndDirs();
-    let offset = 0, bob = 0, lean = 0;
+    let offset = 0, bob = 0, lean = 0, grow = 1, push = 0;
     const emergeH = g.height + 0.15;
 
-    if (g.state === 'wait' && g.age >= TIMES.rise0) { g.state = 'rise'; g.emerging = true; a.holder.visible = true; }
+    if (g.state === 'wait' && g.age >= TIMES.rise0) { g.state = 'rise'; g.emerging = !air; a.holder.visible = true; }
     if (g.state === 'rise') {
       const k = clamp01((g.age - TIMES.rise0) / (TIMES.rise1 - TIMES.rise0));
-      offset = -emergeH * (1 - easeOut(k));
+      if (air) { grow = 0.05 + 0.95 * easeOut(k); push = 0.45 * (1 - easeOut(k)); } // pushes out of the portal disc toward the player
+      else offset = -emergeH * (1 - easeOut(k));
       curAct = ACTS.ngac;
       if (g.age >= TIMES.rise1) { g.state = 'taunt'; g.emerging = false; curAct = acts[Math.floor(Math.random() * acts.length)]; }
     } else if (g.state === 'taunt') {
@@ -133,7 +136,7 @@ export function createGhost(ctx, def, spawn, opts = {}) {
           cool = 0.8;
         }
       }
-      bob = Math.abs(Math.sin(phase)) * 0.035 * g.scale;
+      bob = air ? Math.sin(phase * 0.6) * 0.05 : Math.abs(Math.sin(phase)) * 0.035 * g.scale;
       lean = Math.sin(phase) * 0.09;
     } else if (g.state === 'knock') {
       const k = clamp01((t - knock.t0) / 0.5), want = KNOCK_BACK * easeOut(k);
@@ -151,18 +154,29 @@ export function createGhost(ctx, def, spawn, opts = {}) {
       lean += 0.12 * Math.min(1, stagger / 0.2);
     }
 
-    // floor height under the ghost
-    const h = floor.heightAt(g.pos.x, g.pos.z);
-    if (!Number.isNaN(h)) g.floorY += (h - g.floorY) * Math.min(1, dt * 8);
+    if (air) {
+      // keep roughly the spawn height, but drift into the band where the ghost can reach the player (centre 0.15-0.85 m below the head)
+      if (g.state !== 'wait' && g.state !== 'rise' && g.state !== 'defeat') {
+        const hy = world.getViewer().position.y, lo = hy - 0.85 - centerY, hi = hy - 0.15 - centerY;
+        const want = Math.max(lo, Math.min(hi, g.floorY));
+        g.floorY += Math.max(-0.2 * dt, Math.min(0.2 * dt, want - g.floorY));
+      }
+    } else {
+      // floor height under the ghost
+      const h = floor.heightAt(g.pos.x, g.pos.z);
+      if (!Number.isNaN(h)) g.floorY += (h - g.floorY) * Math.min(1, dt * 8);
+    }
 
     clip.constant = g.emerging ? -g.floorY + 0.004 : CLIP_OFF; // 4 mm slack: a floor mesh exactly at floorY must not be cut
-    a.holder.position.set(g.pos.x, g.floorY + offset + bob, g.pos.z);
+    a.holder.scale.setScalar(scale * grow);
+    a.holder.position.set(g.pos.x - f.ux * push, g.floorY + offset + bob, g.pos.z - f.uz * push);
     a.holder.rotation.set(0, Math.atan2(f.dx, f.dz), lean);
     a.sh.position.y = -(offset + bob) / g.scale + 0.003;
+    if (air) a.sh.visible = false; // no floor to cast a shadow on
 
     animate(t, dt, (stagger > 0 && g.state !== 'defeat') ? ACTS.ngac : curAct);
 
-    g.hitCenter.set(g.pos.x, g.floorY + centerY + offset + bob, g.pos.z);
+    g.hitCenter.set(g.pos.x - f.ux * push, g.floorY + centerY * grow + offset + bob, g.pos.z - f.uz * push);
     g.locatePos.set(g.pos.x, g.floorY + 0.3, g.pos.z);
   };
 

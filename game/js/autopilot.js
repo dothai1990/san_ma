@@ -79,7 +79,13 @@ export function createAutopilot({ world, sim, game, nofire = false }) {
       if (game.state === 'play' || game.state === 'clear') {
         dest = null;
         const g = nearest();
-        if (!g) { turnTo(st.yaw, -0.2, dt); target = null; return; }
+        if (!g) {
+          // Like a player who waits for a ghost: slow turn, phone pointed down while the "aim at the floor" hint shows.
+          const wantPitch = game.spawner.hint ? -0.7 : -0.3;
+          st.pitch += Math.max(-1.2 * dt, Math.min(1.2 * dt, wantPitch - st.pitch));
+          st.yaw += 0.35 * dt;
+          target = null; return;
+        }
         const v = world.getViewer();
         eye.copy(v.position);
         const dx = g.hitCenter.x - eye.x, dz = g.hitCenter.z - eye.z, dy = g.hitCenter.y - eye.y;

@@ -35,6 +35,7 @@ export function createWorld({ container, isSim = false }) {
     time: 0, // seconds since start (advances every frame)
     frame: null, // current XRFrame in AR, null in the simulator
     xr: null, // set by xr.js: {session, features}
+    diag: { mode: 'sim' }, // xr.js replaces it with live AR counters (debug panel, debug.js)
     preUpdate: null, // optional (dt) hook that runs before the viewer pose is read
     timeScale: 1, // test aid (?speed=N): multiplies dt after the 0.1 s clamp
     frames: 0, // rendered frames (headless test log "RUN DONE")

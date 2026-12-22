@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { M, mesh, canvasTex } from './characters.js';
+import { RAYS } from './xr.js';
 
 // Big enough for 5 areas that are >= 2 m outside each other's cleared zone (see area.js).
 const ROOM = { x0: -6, x1: 6, z0: -10, z1: 4, h: 2.6 };
-const EYE = 1.3; // phone height
+const EYE = 1.3; // default phone height above the real floor
 const WALK = 1.6; // m/s
 const MARGIN = 0.35;
 
@@ -93,20 +94,32 @@ function addRoom(scene) {
 export function createSim(world) {
   const { camera, renderer, floor } = world;
   const room = addRoom(world.scene);
-  floor.setLevel(0);
-  floor.addRect(ROOM.x0, ROOM.z0, ROOM.x1, ROOM.z1, 0);
+  const q = new URLSearchParams(location.search);
+  // Phone mimic (see game/README.md): headh = phone height above the real floor; floorofs = how far BELOW the starting phone
+  // the AR origin sits (Chrome's local-floor on phones is a guess, so the real floor is NOT at y = 0): real floor y = floorofs - headh.
+  const HEAD = parseFloat(q.get('headh') || '') || EYE;
+  const FOFS = parseFloat(q.get('floorofs') || '');
+  const hasOfs = !Number.isNaN(FOFS);
+  const floorY = hasOfs ? FOFS - HEAD : 0; // real floor height in world coordinates
+  const headY = hasOfs ? FOFS : HEAD; // phone height in world coordinates
+  room.position.y = floorY;
+  room.updateMatrixWorld(true);
+  // simfloor=rect (default): the whole room floor counts as seen. rays: floor is collected ONLY from camera rays like xr.js.
+  // none: no floor information at all (hit-test never finds anything).
+  const simfloor = q.get('simfloor') || 'rect';
+  if (simfloor === 'rect') { floor.setLevel(floorY); floor.addRect(ROOM.x0, ROOM.z0, ROOM.x1, ROOM.z1, floorY); }
   renderer.setClearColor(0x15101a, 1);
 
   // Test aids for the pause guard: ?lift=T raises the head 0.8 m between T and T+6 s (stairs pause),
   // ?trackloss=T fakes lost tracking from T to T+3 s. T counts real simulator seconds (not paused game time).
-  const q = new URLSearchParams(location.search), liftAt = parseFloat(q.get('lift') || ''), lossAt = parseFloat(q.get('trackloss') || '');
+  const liftAt = parseFloat(q.get('lift') || ''), lossAt = parseFloat(q.get('trackloss') || '');
   let clock = 0;
   const liftOffset = () => { const u = clock - liftAt; return !(u >= 0) ? 0 : u < 2 ? 0.8 * u / 2 : u < 4 ? 0.8 : u < 6 ? 0.8 * (1 - (u - 4) / 2) : 0; };
   if (!Number.isNaN(lossAt)) world.trackingProbe = () => { world.tracking.ok = !(clock >= lossAt && clock < lossAt + 3); };
 
   const st = { yaw: 0, pitch: -0.3, x: 0, z: 2.0 };
   const keys = Object.create(null);
-  camera.position.set(st.x, EYE, st.z);
+  camera.position.set(st.x, headY, st.z);
 
   const el = renderer.domElement;
   el.style.touchAction = 'none';
@@ -136,9 +149,28 @@ export function createSim(world) {
       st.x = Math.max(ROOM.x0 + MARGIN, Math.min(ROOM.x1 - MARGIN, st.x));
       st.z = Math.max(ROOM.z0 + MARGIN, Math.min(ROOM.z1 - MARGIN, st.z));
     }
-    camera.position.set(st.x, EYE + (Number.isNaN(liftAt) ? 0 : liftOffset()), st.z);
+    camera.position.set(st.x, headY + (Number.isNaN(liftAt) ? 0 : liftOffset()), st.z);
     camera.rotation.set(st.pitch, st.yaw, 0);
   };
 
-  return { room, state: st, bounds: ROOM, eyeHeight: EYE };
+  // Ray floor collection: the same RAYS as xr.js, one cast per ray per logic step, horizontal surfaces only.
+  if (simfloor === 'rays') {
+    const rc = new THREE.Raycaster(), org = new THREE.Vector3(), dir = new THREE.Vector3(), nrm = new THREE.Vector3();
+    rc.far = 6;
+    world.onFrame(() => {
+      const v = world.getViewer();
+      for (let i = 0; i < RAYS.length; i++) {
+        const yaw = RAYS[i][0], pitch = RAYS[i][1], c = Math.cos(pitch);
+        dir.set(Math.sin(yaw) * c, Math.sin(pitch), -Math.cos(yaw) * c).applyQuaternion(v.quaternion);
+        org.copy(v.position);
+        rc.set(org, dir);
+        const hit = rc.intersectObject(room, true)[0];
+        if (!hit || !hit.face) continue;
+        nrm.copy(hit.face.normal).transformDirection(hit.object.matrixWorld);
+        floor.feedHit(hit.point.x, hit.point.y, hit.point.z, nrm.y, v.position.y);
+      }
+    });
+  }
+
+  return { room, state: st, bounds: ROOM, eyeHeight: HEAD, floorY, headY };
 }
