@@ -1,5 +1,5 @@
 // Boss fight (step 5). startBoss(game) replaces the placeholder hook in game.js.
-// Flow: place (name card + floor hint until a SEEN safe spot exists) -> intro (dim + shake + name card) -> [volley -> expose window] x N -> defeat act -> poof -> game.win().
+// Flow: place (name card until a spot is found) -> intro (dark mist gathers, boss fades in from transparent, dim + shake + name card) -> [volley -> expose window] x N -> defeat act -> poof -> game.win().
 // Rules (GAME-DESIGN section 7): only the weak point (ring) costs boss HP and only while exposed; body hits just make it flinch;
 // projectiles are shootable and cost the player 10 HP when they arrive. Multi-phase bosses morph at HP thresholds.
 import * as THREE from 'three';
@@ -8,6 +8,7 @@ import {
   bodyUpdate, rigUpdate, clamp01, springIn, auraTex, ringTex, basic,
 } from './characters.js';
 import { disposeTree } from './gfx.js';
+import { makeFader, createMist } from './materialize.js';
 import { createProjectiles } from './projectiles.js';
 
 // Weak-point hits needed (locked): one-phase bosses 12, Ma Bai Tap 8+8, Vua Dua Dai 7+7+7. One plain bar, no segments.
@@ -17,7 +18,7 @@ const RAGE_RED = 0xd01818; // aura colour at full rage
 const RAGE_STEP = 0.2; // each rage step: projectiles +20% faster and +20% denser
 const WEAK_R = 0.2; // m, hit radius of the weak point while exposed
 const PING_EVERY = 1.0, PING_LIFE = 0.6; // s, weak-point red ping cadence while exposed
-const EXPOSE_S = 3.0, INTRO_S = 2.8, MORPH_S = 1.7, VOLLEY_SPAN = 3.6;
+const EXPOSE_S = 3.0, INTRO_S = 2.8, INTRO_MIST = 0.9, INTRO_FADE0 = 0.8, INTRO_FADE1 = 2.5, MORPH_S = 1.7, VOLLEY_SPAN = 3.6;
 const BOSS_H = 1.8; // m, body height after scaling (ghosts are ~0.7 m)
 const BODY_H = { goi: 2.6, dongho: 2.2, baitap: 2.2, dua: 2.4, choi: 2.4 }; // unscaled body height, without floating decorations
 const DEFEAT_ACTS = ['choang', 'ngat', 'khoc', 'dauhang']; // each chains into poof (DEF[k].then)
@@ -91,6 +92,8 @@ function createFight(game, def, id) {
   a.actor.position.y = a.pivot;
   a.holder.updateMatrixWorld(true);
   addDefeatProps(a, c);
+  const fader = makeFader(a.holder, a.sh); // materials go transparent once; the intro ramps their opacity (no shader recompile later)
+  let mist = null;
   a.holder.rotation.order = 'YXZ';
   const sc = BOSS_H / BODY_H[id];
   a.holder.scale.setScalar(0.001);
@@ -98,7 +101,7 @@ function createFight(game, def, id) {
   const bodyR = Math.max(0.6, 0.5 * BODY_H[id] * 0.8 * sc);
   const acts = VOLLEY_ACTS.map(k => ACTS[k]);
 
-  // ---- placement (chot 2026-12-22: no floor needed): seen safe floor 3.5-5.5 m ahead when there is one, otherwise 4-5 m
+  // ---- placement (chot 2026-12-22: no floor needed, ALWAYS in front, 5-6 m away): seen safe floor there when there is one, otherwise 5-6 m
   // straight ahead on the estimated floor level (or ~1.3 m below the head when even that is unknown): "floating". The intro never waits.
   const pos = new THREE.Vector3(), home = new THREE.Vector3();
   let floorY = 0, placed = false, floating = false;
@@ -117,9 +120,11 @@ function createFight(game, def, id) {
   const fxGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: auraTex, color: B.ember, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.3 }));
   fxGlow.position.set(0, 1.35, -1.1); fxGlow.scale.set(4.2, 4.2, 1); a.holder.add(fxGlow);
   const embers = [];
-  for (let i = 0; i < 18; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.025 + rnd() * 0.02, 8, 6), basic(B.ember));
-    a.holder.add(m); embers.push({ m, x: (rnd() - 0.5) * 3.4, z: -0.8 + rnd() * 1.2, o: rnd() });
+  const full = world.quality === 'full';
+  const emberG = new THREE.SphereGeometry(0.035, full ? 8 : 6, full ? 6 : 4), emberM = basic(B.ember); // one geometry + material for all (fewer on mobile)
+  for (let i = 0; i < (full ? 18 : 8); i++) {
+    const m = new THREE.Mesh(emberG, emberM);
+    a.holder.add(m); embers.push({ m, x: (rnd() - 0.5) * 3.4, z: -0.8 + rnd() * 1.2, o: rnd(), k: 0.7 + rnd() * 0.6 });
   }
   const ringM = new THREE.MeshBasicMaterial({ color: B.ember, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
   const stompRing = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.05, 64), ringM);
@@ -187,21 +192,21 @@ function createFight(game, def, id) {
     world.flatBasis(fwd, right);
     const a0 = Math.atan2(fwd.x, -fwd.z), D = Math.PI / 180;
     // front arc first, with room around the feet; then wider / without margin
-    for (const [arc, margin] of [[35, true], [70, true], [35, false], [75, false], [180, true], [180, false]]) {
+    for (const [arc, margin] of [[35, true], [70, true], [35, false], [75, false]]) {
       for (let i = 0; i < 40; i++) {
-        const ang = a0 + (rnd() * 2 - 1) * arc * D, d = 3.5 + rnd() * 2;
+        const ang = a0 + (rnd() * 2 - 1) * arc * D, d = 5 + rnd();
         const x = viewer.position.x + Math.sin(ang) * d, z = viewer.position.z - Math.cos(ang) * d;
         if (!floor.isSafeXZ(x, z) || !floor.pathIsSafe(viewer.position.x, viewer.position.z, x, z)) continue;
         if (margin && !around(x, z, 0.9)) continue;
         return { x, y: floor.heightAt(x, z), z };
       }
     }
-    for (const dmin of [2.6, 1.8]) { // little floor seen yet: come closer
-      const p = floor.pickSpawnPoint(viewer.position, dmin, dmin + 1.5, new THREE.Vector3(), fwd, Math.PI);
+    for (const arc of [40 * D, 75 * D]) { // little floor seen yet: still 5-6 m in front
+      const p = floor.pickSpawnPoint(viewer.position, 5, 6, new THREE.Vector3(), fwd, arc);
       if (p) return p;
     }
-    // no seen safe floor: float 4-5 m ahead (slightly random sideways), standing height above the estimated floor
-    const d = 4 + rnd(), ang = a0 + (rnd() * 2 - 1) * 12 * D;
+    // no seen safe floor: float 5-6 m ahead (slightly random sideways), standing height above the estimated floor
+    const d = 5 + rnd(), ang = a0 + (rnd() * 2 - 1) * 12 * D;
     const y = floor.levelKnown ? floor.level : viewer.position.y - 1.3;
     return { x: viewer.position.x + Math.sin(ang) * d, y, z: viewer.position.z - Math.cos(ang) * d, floating: true };
   }
@@ -325,7 +330,8 @@ function createFight(game, def, id) {
       // name card + dim stay up while we wait for a seen safe spot (floor hint comes from fight.hint)
       if (!S_.cardShown && t - S_.t0 > 0.35) { S_.cardShown = true; hud.bossCard(NAME); }
       if (!tryPlace()) return;
-      S_.state = 'intro'; S_.t0 = t; a.holder.visible = true; audio.roar();
+      S_.state = 'intro'; S_.t0 = t; a.holder.visible = false; audio.roar(); // visible once it starts to fade in
+      mist = createMist(scene, { x: pos.x, y: floorY + BOSS_H * 0.45, z: pos.z, size: BOSS_H * 1.1, count: world.quality === 'full' ? 14 : 9, color: 0x8a93a8, glow: 0x9fb4d6, dark: true });
       log('boss', id, def.name, 'at', pos.x.toFixed(2), pos.z.toFixed(2), 'dist', Math.hypot(pos.x - viewer.position.x, pos.z - viewer.position.z).toFixed(2), 'scale', sc.toFixed(2));
     }
     const f = faceDirs();
@@ -382,7 +388,13 @@ function createFight(game, def, id) {
     // ---- pose
     S_.flinch = Math.max(0, S_.flinch - dt * 3);
     const intro = S_.state === 'intro';
-    const grow = intro ? Math.max(0.001, springIn(clamp01((t - S_.t0) / 0.8))) : 1;
+    // materialize: mist first, then the boss fades in from transparent (wobble + breathing die out), no scale-up
+    const ik = intro ? clamp01(((t - S_.t0) - INTRO_FADE0) / (INTRO_FADE1 - INTRO_FADE0)) : 1;
+    const ifade = intro ? ik * ik * (3 - 2 * ik) * (0.92 + 0.08 * Math.sin(t * 17)) : 1;
+    fader.set(ifade);
+    if (intro) a.holder.visible = ifade > 0.005;
+    if (mist) { mist.update(t - S_.t0, INTRO_MIST, INTRO_FADE1 - INTRO_MIST + 0.4); if (!mist.alive) mist = null; }
+    const grow = intro ? 1 + 0.03 * Math.sin(t * 8) * (1 - ik) : 1;
     a.holder.scale.setScalar(sc * grow);
     const lean = -0.16 * S_.flinch * S_.flinch;
     const back = 0.18 * S_.flinch;
@@ -415,9 +427,9 @@ function createFight(game, def, id) {
     S_.redNow += (S_.redK - S_.redNow) * Math.min(1, dt * 1.5); // aura turns red as the boss gets angrier
     fxAura.material.color.setHex(base.aura).lerp(RED, S_.redNow);
     fxGlow.material.color.setHex(base.glow).lerp(RED2, S_.redNow);
-    fxAura.material.opacity = 0.62 * pulse * fade;
-    fxGlow.material.opacity = (0.3 + Math.sin(tt * 3) * 0.08) * fade;
-    for (const e of embers) { const q = (tt * 0.25 + e.o) % 1; e.m.position.set(e.x + Math.sin(tt + e.o * 9) * 0.1, q * 3, e.z); e.m.scale.setScalar(Math.max(0.01, 1 - q) * fade); }
+    fxAura.material.opacity = 0.62 * pulse * fade * ifade;
+    fxGlow.material.opacity = (0.3 + Math.sin(tt * 3) * 0.08) * fade * ifade;
+    for (const e of embers) { const q = (tt * 0.25 + e.o) % 1; e.m.position.set(e.x + Math.sin(tt + e.o * 9) * 0.1, q * 3, e.z); e.m.scale.setScalar(Math.max(0.01, 1 - q) * fade * e.k); }
 
     // ---- weak point + body hit spheres, red ring
     if (c.weak) c.weak.getWorldPosition(wp);
@@ -449,6 +461,7 @@ function createFight(game, def, id) {
   function dispose() {
     off(); offSource();
     proj.clear();
+    if (mist) { mist.dispose(); mist = null; }
     scene.remove(a.holder, weakRing);
     weakRing.material.dispose();
     disposeTree(a.holder); // geometries, materials, own textures (shared ones from characters.js are skipped)

@@ -9,7 +9,8 @@ import { createAudio } from './audio.js';
 import { createGame } from './game.js';
 import { createAutopilot } from './autopilot.js';
 import { warmUp } from './warmup.js';
-import { createDebugPanel } from './debug.js';
+import { createDebugPanel, perfLines } from './debug.js';
+import { setQuality } from './characters.js';
 
 const q = new URLSearchParams(location.search);
 const $ = id => document.getElementById(id);
@@ -24,14 +25,16 @@ const startEl = $('start'), hudEl = $('hud'), goBtn = $('go'), simBtn = $('sim')
 const audio = createAudio();
 let world = null, game = null, sim = null, running = false, dbgPanel = null;
 
-function ensureWorld() {
+function ensureWorld(isSim) {
   if (!world) {
-    world = createWorld({ container: $('stage') });
+    world = createWorld({ container: $('stage'), isSim }); // isSim picks antialias / pixel ratio at renderer creation
     window.world = world; // handy in the console / for later modules
     world.timeScale = Math.max(0.1, parseFloat(q.get('speed') || '1') || 1);
     world.logShots = q.get('logshots') === '1';
     world.ff = parseInt(q.get('ff') || '0', 10) || 0;
     world.freezeAt = parseFloat(q.get('freeze') || '0') || 0;
+    // ?perflog=1: one [perf] console line every 2 s (headless measuring: calls / triangles / programs are exact, fps is relative)
+    if (q.get('perflog') === '1') world.perfLog = () => console.log('[perf] t=' + world.time.toFixed(0) + ' ' + perfLines(world, window.game).join(' | '));
     if (q.get('debug') === '1') {
       const dbg = createFloorDebug(world.scene, world.floor);
       world.onFrame(() => dbg.update());
@@ -58,8 +61,14 @@ function leaveGame() {
   goBtn.disabled = false;
 }
 
+// Measuring aids (perf.js): only loaded when a param asks for them.
+function testAids(w) {
+  if (q.get('perfghosts')) import('./perf.js').then(m => m.perfGhosts(w, game, q.get('perfghosts').split(',')));
+  if (q.get('perfsweep') === '1') import('./perf.js').then(m => m.perfSweep(w));
+}
+
 async function runSim() {
-  const w = ensureWorld();
+  const w = ensureWorld(true);
   w.isSim = true;
   if (!sim) sim = createSim(w);
   enterGame();
@@ -71,6 +80,7 @@ async function runSim() {
   window.game = game;
   dbgPanel = createDebugPanel({ world: w, game, visible: q.get('debug') === '1' });
   game.start();
+  testAids(w);
   if (q.get('bossnow') === '1') game.skipToBoss();
   if (q.get('auto') === '1') {
     const bot = createAutopilot({ world: w, sim, game, nofire: q.get('nofire') === '1' });
@@ -79,7 +89,7 @@ async function runSim() {
 }
 
 async function runAR() {
-  const w = ensureWorld();
+  const w = ensureWorld(false);
   w.isSim = false;
   hudEl.hidden = false; // the overlay root has to be visible when the session starts
   try {
@@ -116,10 +126,15 @@ async function run(mode) {
 async function init() {
   const forceSim = q.get('sim') === '1';
   ensureWorld(); // the renderer exists from the start screen on, so the shaders can be compiled while the player reads it
+  const ar = !forceSim && await arSupported();
+  // Quality profile (characters.setQuality): 'mobile' is the default in AR, 'full' (design look) in the simulator; ?q=mobile|mobilebump|full overrides.
+  // It must be decided before anything is built, so the warm-up compiles the same materials the game will use.
+  const want = q.get('q'), quality = want === 'mobile' || want === 'mobilebump' || want === 'full' ? want : (ar ? 'mobile' : 'full');
+  setQuality(quality);
+  world.quality = quality;
   // Warm-up draws Math.random, so seeded / autostart test runs skip it (keeps them repeatable); ?warmup=1 forces it.
   const isTest = !Number.isNaN(seed) || q.get('autostart') === '1';
   if (q.get('warmup') === '1' || (!isTest && q.get('warmup') !== '0')) warmUp(world).catch(e => console.warn('[warmup] failed', e));
-  const ar = !forceSim && await arSupported();
   if (!ar && !forceSim) {
     noteEl.textContent = 'Máy này chưa hỗ trợ AR.';
     goBtn.textContent = 'Chơi thử';

@@ -19,6 +19,7 @@ ENTRY = [
     'build/three.module.js',
     'examples/jsm/environments/RoomEnvironment.js',
     'examples/jsm/geometries/RoundedBoxGeometry.js',
+    'examples/jsm/utils/BufferGeometryUtils.js',
 ]
 IMPORT_RE = re.compile(r"""(?:import|export)\s[^'"]*?from\s*['"]([^'"]+)['"]|import\s*['"]([^'"]+)['"]""")
 

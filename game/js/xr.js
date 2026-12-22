@@ -3,7 +3,11 @@
 // Rays fanned out from the phone (yaw, pitch in radians; viewer looks down -Z) so the floor is seen faster than with one
 // centre ray. Phone held upright at ~1.3 m: pitch -0.9 hits the floor ~1.0 m ahead, -1.2 about 0.5 m ahead, so the ray
 // fan also covers the floor close to the feet.
-export const RAYS = [[0, 0], [-0.5, 0], [0.5, 0], [0, -0.45], [-0.5, -0.45], [0.5, -0.45], [0, -0.9], [-0.3, -0.7], [0.3, -0.7], [0, -1.2], [-0.6, -1.1], [0.6, -1.1]];
+// Only 6 rays (pitch down is where the floor is) and polled every 3rd frame: hit-test results cost CPU on the phone.
+export const RAYS = [[0, -0.45], [-0.5, -0.45], [0.5, -0.45], [0, -0.9], [0, -1.2], [0, 0]];
+const HIT_EVERY = 3;            // poll every Nth frame
+const HIT_DONE_CELLS = 20;      // stop polling once the level is known and this many safe cells exist
+const HIT_RESUME_CELLS = 8;     // resume if safe cells fall back below this (floor memory cleared by a reference reset / storey change)
 const EMU_OK_AFTER = 8; // s of continuous emulatedPosition after which it is trusted anyway (log once)
 
 export async function arSupported() {
@@ -26,7 +30,7 @@ export async function startAR(world, hudEl, onEnd) {
 
   const renderer = world.renderer;
   renderer.xr.setReferenceSpaceType('local-floor');
-  renderer.xr.setFramebufferScaleFactor(0.75); // lighter frames: the camera feed is not sharper than this anyway
+  renderer.xr.setFramebufferScaleFactor(0.65); // lighter frames (fill rate): the camera feed is not sharper than this anyway
   await renderer.xr.setSession(session);
 
   const enabled = session.enabledFeatures ? Array.from(session.enabledFeatures) : [];
@@ -59,8 +63,9 @@ export async function startAR(world, hudEl, onEnd) {
     if (vp && Number.isNaN(diag.headY0) && !vp.emulatedPosition) diag.headY0 = vp.transform.position.y;
     world.tracking.ok = !!vp && (!vp.emulatedPosition || diag.emulatedStuck);
   };
+  let frameNo = 0, hitDone = false; // hit-test throttle state (declared before the reset listener uses it)
   const refSpace = renderer.xr.getReferenceSpace();
-  const onReset = () => world.fireReferenceReset();
+  const onReset = () => { hitDone = false; diag.hitStopped = false; world.fireReferenceReset(); }; // floor memory is cleared: scan again
   if (refSpace && refSpace.addEventListener) refSpace.addEventListener('reset', onReset);
 
   const viewerSpace = await session.requestReferenceSpace('viewer');
@@ -81,6 +86,12 @@ export async function startAR(world, hudEl, onEnd) {
   const floor = world.floor;
   const off = world.onFrame((dt, t, frame) => {
     if (!frame || !world.tracking.ok) return;
+    if (++frameNo % HIT_EVERY !== 0) return;
+    if (hitDone) {
+      // Re-check cheaply (every 3rd polled frame is plenty): the floor memory may have been cleared by a reset.
+      if (frameNo % (HIT_EVERY * 3) === 0 && (!floor.levelKnown || floor.safeCount() < HIT_RESUME_CELLS)) { hitDone = false; diag.hitStopped = false; }
+      return;
+    }
     const ref = renderer.xr.getReferenceSpace();
     if (!ref) return;
     const headY = world.getViewer().position.y;
@@ -97,6 +108,7 @@ export async function startAR(world, hudEl, onEnd) {
       }
     }
     if (any) diag.hitFrames++;
+    if (floor.levelKnown && floor.safeCount() >= HIT_DONE_CELLS) { hitDone = true; diag.hitStopped = true; }
   });
 
   session.addEventListener('end', () => {

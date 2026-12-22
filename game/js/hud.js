@@ -119,6 +119,7 @@ export function createHud(world, hudEl) {
     if (c.txt !== txt) { c.txt = txt; a.textContent = txt; }
   }
 
+  let dimOp = '', shakeOn = false;
   const hud = {
     root, tapLayer: $('.tap'),
     show(on) { root.style.display = on ? '' : 'none'; },
@@ -139,7 +140,7 @@ export function createHud(world, hudEl) {
       noticeEl.style.display = text ? 'block' : 'none';
     },
     // Screen dim for the boss intro (0..1), name card (null hides), and a pixel shake of the whole HUD (AR cannot shake the camera feed).
-    dim(k) { dimEl.style.opacity = Math.max(0, Math.min(1, k)); },
+    dim(k) { const o = Math.max(0, Math.min(1, k)).toFixed(3); if (o !== dimOp) { dimOp = o; dimEl.style.opacity = o; } }, // write only on change
     bossCard(name) {
       bossCardEl.classList.remove('pop');
       if (!name) { bossCardEl.style.display = 'none'; return; }
@@ -148,7 +149,7 @@ export function createHud(world, hudEl) {
       void bossCardEl.offsetWidth;
       bossCardEl.classList.add('pop');
     },
-    shake(px) { root.style.transform = px > 0.05 ? `translate(${((Math.random() - 0.5) * px).toFixed(1)}px,${((Math.random() - 0.5) * px).toFixed(1)}px)` : ''; },
+    shake(px) { const v = px > 0.05 ? `translate(${((Math.random() - 0.5) * px).toFixed(1)}px,${((Math.random() - 0.5) * px).toFixed(1)}px)` : ''; if (v !== '' || shakeOn) { shakeOn = v !== ''; root.style.transform = v; } },
     // Name of the target that was just hit: vertical text on the right edge, 1.5 s after the last hit, then 0.3 s fade. null clears it.
     showTarget(name) {
       if (!name) { nameEl.style.display = 'none'; nameT = 99; return; }
@@ -225,8 +226,8 @@ export function createHud(world, hudEl) {
         const p = points[pi];
         const dx = p.x - v.position.x, dz = p.z - v.position.z, dist = Math.hypot(dx, dz);
         const yaw = Math.atan2(dx * right.x + dz * right.z, dx * fwd.x + dz * fwd.z); // + = to the right
-        if (nd < MAX_DOTS) { // radar: heading up, range 5 m
-          const rd = Math.min(1, dist / 5) * 0.46 * 100, d = dots[nd], c = dotC[nd];
+        if (nd < MAX_DOTS) { // radar: heading up, range 6 m (ghosts spawn 3-5 m away, boss 5-6 m)
+          const rd = Math.min(1, dist / 6) * 0.46 * 100, d = dots[nd], c = dotC[nd];
           nd++;
           put(d, c, 'display', 'block');
           put(d, c, 'left', (50 + Math.sin(yaw) * rd).toFixed(1) + '%');

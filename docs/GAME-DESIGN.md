@@ -31,7 +31,7 @@ Xem hình: `design/mau-nhan-vat.html` (nhân vật, boss) và `design/mau-nhan-v
 - **Chỉ 2 khu đã sạch GẦN NHẤT chặn khu mới** (chốt 2026-12-22): khu cũ hơn được thả ra, để nhà nhỏ không bị kẹt. "Cách ≥ 2m" tính với hai khu đó; vẫn cần ≥ 4 bước thật sau GO, xoay tại chỗ không tính.
 - **Tạm dừng**: mất định vị (hiện "Đưa máy chậm lại để máy nhận lại vị trí.") hoặc đi cầu thang / thang máy (độ cao đầu lệch > ~0.3 m quá 0.5 s, hoặc đang di chuyển dọc) thì ma, đạn, đồng hồ đứng yên cho tới khi ổn định lại ~1 giây.
 - Quay về khu đã sạch: vẫn hiện GO, không ra ma.
-- **An toàn**: game **không chỉ đường**, không dụ người chơi tới chỗ chưa thấy (có thể là hố, bậc). Ma **xuất hiện tự do giữa không khí** quanh người chơi, cách 1.5–3m, từ đĩa cổng sáng (chốt 2026-12-22); chỉ ma loại sàn (Nấm, Bí Đỏ, Tất Lẻ, Dép, Chăn Bông, Kẹo Mút, Hộp Quà, Điều Khiển, Dây Sạc) ưu tiên trồi từ khe nứt trên sàn khi đã thấy sàn an toàn (cách 1–3m, không bên kia chỗ hụt, không ô lệch độ cao). Vì ma bay tới chứ không dụ người đi, không cần sàn đã thấy mới chơi được. Boss cũng không cần sàn: đứng trên sàn đã thấy nếu có, không thì lơ lửng 4–5m phía trước. Người chơi bắn từ chỗ đứng, không bao giờ phải đi tới chỗ ma. (Chốt 2026-12-22)
+- **An toàn**: game **không chỉ đường**, không dụ người chơi tới chỗ chưa thấy (có thể là hố, bậc). Ma **xuất hiện tự do giữa không khí** quanh người chơi, cách **3–5m** (con đầu mỗi khu 3.5–4.5m ngay phía trước), hiện ra từ **làn sương mờ rồi rõ dần** (chốt 2026-12-22; không có cổng / khe nứt nữa); chỉ ma loại sàn (Nấm, Bí Đỏ, Tất Lẻ, Dép, Chăn Bông, Kẹo Mút, Hộp Quà, Điều Khiển, Dây Sạc) ưu tiên trồi từ khe nứt trên sàn khi đã thấy sàn an toàn (cách 3–5m, không bên kia chỗ hụt, không ô lệch độ cao). Vì ma bay tới chứ không dụ người đi, không cần sàn đã thấy mới chơi được. Boss cũng không cần sàn: đứng trên sàn đã thấy nếu có, không thì lơ lửng 5–6m phía trước. Người chơi bắn từ chỗ đứng, không bao giờ phải đi tới chỗ ma. (Chốt 2026-12-22)
 - **Mũi tên báo vị trí ma** chỉ để người chơi **quay tại chỗ** về phía ma, không phải đi tới.
 
 ## 5. Một lượt chơi
@@ -73,8 +73,8 @@ Hết máu bất kỳ lúc nào → thua luôn: màn "GAME OVER"
 Đã bỏ: Ma Trứng Ốp La.
 
 ### 6.2 Xuất hiện và di chuyển
-- Báo trước: **vòng sáng** + dấu **"!"**, tiếng cười phát theo hướng. Mặc định (chốt 2026-12-22): vòng là **đĩa cổng đứng giữa không khí** quay mặt về người chơi, cách 1.5–3m, cao từ ngang gối tới quá đầu một chút (khoảng 0.4–2.0m trên sàn ước lượng; chưa biết sàn thì tính theo độ cao đầu). Ma loại sàn: vòng sáng nằm trên sàn khi đã thấy sàn an toàn.
-- **Khe nứt / đĩa cổng** mở → ma **trồi lên** (từ sàn) hoặc **đẩy ra khỏi đĩa** (giữa không khí) → **trêu** một chút → **tiến lại chậm** (ma bay giữ gần nguyên độ cao, nhún nhẹ, từ từ hạ về tầm đầu để chạm được người chơi). Con đầu mỗi khu luôn ở phía trước ±35°, các con sau mọi hướng.
+- Báo trước: **vòng sáng** + dấu **"!"**, tiếng cười phát theo hướng (chốt 2026-12-22, KHÔNG có cổng / khe nứt): **sương mờ tụ lại** tại chỗ ma sắp ra rồi ma **rõ dần từ trong suốt trong khoảng 1.2–1.5 giây**, **chưa bắn trúng được cho tới khi rõ hẳn**. Ma cách người chơi **3–5m** (con đầu mỗi khu **3.5–4.5m** ngay phía trước, lệch ≤ ±35°), cao từ ngang gối tới quá đầu một chút. Ma loại sàn: sương nằm trên sàn khi đã thấy sàn an toàn. Hướng ra theo trọng số: **±60° trước mặt 70%** · 60–90° hai bên 25% · 90–180° sau lưng 5%.
+- Sương tụ → ma **rõ dần** (giữa không khí hoặc từ sàn) → **trêu** một chút → **tiến lại chậm** (ma bay giữ gần nguyên độ cao, nhún nhẹ, từ từ hạ về tầm đầu để chạm được người chơi). Boss: **5–6m phía trước**, sương đen dày rồi hiện dần (0.8–2.5 giây đầu màn giới thiệu). Điểm radar tối đa 6m.
 - **Tốc độ**: ma và boss cử động, tiến lại **chậm, từ từ, lắc lư như zombie trong House of the Dead** (khoảng 0.4–0.7 m/giây, không lao vút). Các nét riêng ở bảng trên (nhảy, lăn, bay…) chỉ là kiểu cử động, vẫn chậm.
 - Ma tới sát mặt: dính kính, **trừ máu** người chơi, mép màn hình chớp đỏ.
 
@@ -119,7 +119,7 @@ Chủ đề: **"những thứ bắt bé phải ngoan"**. Boss chọn **ngẫu nh
 - Trò riêng của boss: Gầm thét (rung màn hình), Dậm chân (sóng sàn, rung), Cười đắc ý, Lộ chỗ yếu. Mặt dữ nhưng hợp trẻ em: mắt tròng phát sáng, lông mày chau, nhe nanh. Có quầng khí, đốm sáng, nhìn từ dưới lên cho áp đảo.
 
 ## 8. Vũ khí và chiến đấu
-- **Súng năng lượng** (thân xanh đậm, tay cầm cam, 3 vòng sáng ở nòng, pha lê đầu nòng, ống năng lượng có cuộn dây quay).
+- **Súng năng lượng** (thân xanh đậm, tay cầm cam, 3 vòng sáng ở nòng, pha lê đầu nòng, ống năng lượng có cuộn dây quay). **Chỉ thấy phần ĐẦU súng** (nòng, 3 vòng sáng, pha lê, một đoạn ống năng lượng) thò vào từ mép dưới-phải màn hình; tay cầm và thân sau không bao giờ lộ ra (chốt 2026-12-22).
 - Ngắm bằng **tâm ngắm giữa màn hình** (chĩa điện thoại), **chạm màn hình để bắn**.
 - Mỗi phát là **tia năng lượng xanh** từ nòng tới mục tiêu, có chớp nòng và tia lóe chỗ trúng.
 - **6 ô năng lượng**. Hết thì súng **tự sạc** (~1 giây, có hình súng chúc xuống, cuộn dây quay nhanh); lúc sạc không bắn được.

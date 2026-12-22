@@ -6,14 +6,14 @@ import { createFloor } from './floor.js';
 import { createGuard } from './guard.js';
 
 export function createWorld({ container, isSim = false }) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  // AR (phone): no MSAA and pixel ratio 1 (the XR framebuffer is scaled by xr.js; MSAA on the camera-feed overlay costs fill rate for little gain).
+  const renderer = new THREE.WebGLRenderer({ antialias: isSim, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSim ? 1.5 : 1));
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.xr.enabled = true;
-  renderer.localClippingEnabled = true; // ghosts carry their own floor clip plane (gfx.clipTree)
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -48,6 +48,9 @@ export function createWorld({ container, isSim = false }) {
     ff: 0, // test aid (?ff=N): N fixed logic steps (1/30 s) per rendered frame
     shakeAmp: 0, // radians of camera jitter in the simulator (boss intro / stomps); AR cannot move the camera, hud.shake covers it
     freezeAt: 0, // test aid (?freeze=T): dt becomes 0 once world.time reaches T (screenshots)
+    // Frame statistics for the debug panel / ?perflog=1, refreshed every 2 s of real time (see the loop below).
+    quality: 'full', // 'full' (design look) or 'mobile' (AR default; main.js decides, characters.setQuality)
+    perf: { fps: 0, worst: 0, avgMs: 0, calls: 0, tris: 0, programs: 0, geos: 0, texs: 0, windows: 0 },
 
     // Head pose in world coordinates (AR local-floor origin = floor under the start point; simulator: y = eye height).
     getViewer() { return viewer; },
@@ -136,9 +139,26 @@ export function createWorld({ container, isSim = false }) {
     }
   }
 
+  // Perf window: counters only (no allocation per frame). worst = slowest frame gap in the window, calls/tris = the last frame's render.
+  const pw = { t0: 0, n: 0, worst: 0, last: 0 };
+  function perfFrame(now) {
+    const P = world.perf, info = renderer.info;
+    if (pw.last) { const gap = now - pw.last; if (gap > pw.worst) pw.worst = gap; }
+    pw.last = now; pw.n++;
+    if (!pw.t0) pw.t0 = now;
+    if (now - pw.t0 >= 2000) {
+      P.fps = pw.n * 1000 / (now - pw.t0); P.avgMs = (now - pw.t0) / pw.n; P.worst = pw.worst; P.windows++;
+      P.calls = info.render.calls; P.tris = info.render.triangles; P.programs = info.programs ? info.programs.length : 0;
+      P.geos = info.memory.geometries; P.texs = info.memory.textures;
+      pw.t0 = now; pw.n = 0; pw.worst = 0;
+      if (world.perfLog) world.perfLog(P);
+    }
+  }
+
   let loopFailed = false;
   renderer.setAnimationLoop((now, frame) => {
     try {
+      perfFrame(now);
       const dt = clock.last ? Math.min(0.1, (now - clock.last) / 1000) : 0;
       clock.last = now;
       world.frame = frame || null;

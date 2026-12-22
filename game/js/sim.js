@@ -6,7 +6,7 @@ import { M, mesh, canvasTex } from './characters.js';
 import { RAYS } from './xr.js';
 
 // Big enough for 5 areas that are >= 2 m outside each other's cleared zone (see area.js).
-const ROOM = { x0: -6, x1: 6, z0: -10, z1: 4, h: 2.6 };
+const ROOM = { x0: -8, x1: 8, z0: -13, z1: 5, h: 2.6 };
 const EYE = 1.3; // default phone height above the real floor
 const WALK = 1.6; // m/s
 const MARGIN = 0.35;
@@ -103,6 +103,7 @@ export function createSim(world) {
   const floorY = hasOfs ? FOFS - HEAD : 0; // real floor height in world coordinates
   const headY = hasOfs ? FOFS : HEAD; // phone height in world coordinates
   room.position.y = floorY;
+  if (q.get('noroom') === '1') room.visible = false; // perf runs: count only game objects
   room.updateMatrixWorld(true);
   // simfloor=rect (default): the whole room floor counts as seen. rays: floor is collected ONLY from camera rays like xr.js.
   // none: no floor information at all (hit-test never finds anything).

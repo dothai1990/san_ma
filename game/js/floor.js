@@ -141,11 +141,12 @@ export function createFloor(opts = {}) {
 
     // Random safe spot minDist-maxDist m from the player. facing (xz direction) + arc (radians) limit it to the view cone.
     // Returns `out` (y = floor height there) or null when nothing safe is known yet.
-    pickSpawnPoint(playerPos, minDist = 1, maxDist = 3, out = new THREE.Vector3(), facing = null, arc = Math.PI) {
+    // angleFn (optional) returns a signed angle in radians away from `facing` and replaces the uniform +-arc draw (spawner direction weights).
+    pickSpawnPoint(playerPos, minDist = 1, maxDist = 3, out = new THREE.Vector3(), facing = null, arc = Math.PI, angleFn = null) {
       const a0 = facing ? Math.atan2(facing.x, -facing.z) : 0;
       const range = facing ? arc : Math.PI;
       for (let i = 0; i < 40; i++) {
-        const a = a0 + (Math.random() * 2 - 1) * range;
+        const a = a0 + (angleFn && facing ? angleFn() : (Math.random() * 2 - 1) * range);
         const d = minDist + Math.random() * (maxDist - minDist);
         const x = playerPos.x + Math.sin(a) * d, z = playerPos.z - Math.cos(a) * d;
         const c = cells.get(keyOf(Math.floor(x / cell), Math.floor(z / cell)));

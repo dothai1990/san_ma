@@ -49,6 +49,7 @@ export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
   };
   const spawner = createSpawner({ world, floor: world.floor, hud, audio, ghostCtx, onSpawn: g => { ghosts.push(g); log('spawn', g.name, g.rare ? '(hiem)' : '', 'dist', Math.hypot(g.pos.x - world.getViewer().position.x, g.pos.z - world.getViewer().position.z).toFixed(2)); } });
   game.spawner = spawner;
+  game.ghostCtx = ghostCtx; // perf.js (test aid) builds ghosts with it
 
   // ---- public hooks
   game.addTargetSource = fn => { sources.push(fn); return () => { const i = sources.indexOf(fn); if (i >= 0) sources.splice(i, 1); }; };

@@ -6,11 +6,15 @@ import { makeGun, makeBeam, popTex } from './characters.js';
 import { disposeTree } from './gfx.js';
 
 const MAX_AMMO = 6, RELOAD = 1.1, RATE = 0.18, BEAM_LIFE = 0.16, RANGE = 15;
-const GUN_POS = [0.05, -0.12, -0.3], GUN_ROT = [0.12, 0.18, 0], GUN_SCALE = 0.3;
+// USER RULE (2026-12-22): only the FRONT of the gun shows (barrel, 3 rings, crystal tip, front of the energy tube), pushed in from the
+// bottom-right edge like a real gun held low and to the right; grip and rear body stay off-screen. The gun is yawed toward the left so
+// its rear end sits outside the right edge while the nozzle points to the middle of the view.
+const GUN_POS = [0.11, -0.17, -0.3], GUN_ROT = [0.6, 0.8, 0.1], GUN_SCALE = 0.36;
+const RELOAD_TILT = 0.32; // rad the nose dips during a recharge (small: the glow dimming / refilling is what shows it)
 
 export function createGun({ world, hud, audio, getTargets }) {
   const { scene } = world;
-  const gun = makeGun();
+  const gun = makeGun({ front: true }); // front-only model (no grip / rear body)
   const root = new THREE.Group(); // follows the head pose every frame (avoids a one-frame lag in AR)
   root.add(gun.g);
   gun.g.scale.setScalar(GUN_SCALE);
@@ -100,7 +104,7 @@ export function createGun({ world, hud, audio, getTargets }) {
       // recharge: gun tilts down, coil spins fast, cells refill one by one
       if (st.reload >= 0) {
         const k = (t - st.reload) / RELOAD;
-        gun.g.rotation.x = GUN_ROT[0] - Math.sin(Math.min(1, k) * Math.PI) * 0.9;
+        gun.g.rotation.x = GUN_ROT[0] - Math.sin(Math.min(1, k) * Math.PI) * RELOAD_TILT;
         const fill = Math.min(MAX_AMMO, Math.floor(Math.max(0, k - 0.3) / 0.6 * MAX_AMMO));
         hud.setAmmo(fill);
         gun.setCharge(Math.max(0, Math.min(1, (k - 0.2) / 0.75)));

@@ -31,7 +31,7 @@ game/
   js/game.js           — máy trạng thái: Intro → Khu 1..5 (CLEAR/GO) → Boss intro → Boss → Thắng | Thua
   js/area.js           — ô sàn 1m, vùng đã sạch, luật khu mới ≥ 2m + có bước chân
   js/floor.js          — gom điểm sàn từ hit-test (sàn đã thấy), chặn chỗ hụt (độ cao lệch > 0.2m)
-  js/spawner.js        — chọn điểm 1–3m trên sàn đã thấy; vòng sáng + "!" → khe nứt → trồi lên
+  js/spawner.js        — chọn điểm 3–5m (boss 5–6m) theo trọng số hướng; "!" + sương → ma rõ dần (không cổng)
   js/ghost.js          — trêu → tiến chậm lắc lư → chạm = trừ máu; trúng = khựng; hết máu = trò bị hạ → nổ bùm
   js/boss.js           — giai đoạn, chiêu (vật thể bay theo bảng boss), lộ chỗ yếu sau khi phòng thủ, chỉ trúng chỗ yếu mới trừ máu
   js/gun.js            — súng năng lượng, tia, 6 ô, tự sạc
@@ -79,3 +79,10 @@ Kế hoạch Unity cũ (AR Foundation + ARCore, xuất GLB từ trang thiết k�
 - APK chứa luôn toàn bộ `game/` (chép vào assets lúc build) + một máy chủ HTTP tí hon trong app, chỉ nghe `127.0.0.1`. App bật máy chủ rồi mở Chrome (TWA/Custom Tab) vào `http://localhost:<cổng>/game/` — Chrome coi localhost là an toàn nên WebXR chạy.
 - Không cần máy tính, không cần mạng, không cần GitHub. Đổi lại: thông báo nhỏ "Săn Ma đang chạy" khi chơi (dịch vụ nền giữ máy chủ sống); cập nhật game = cài APK mới.
 - GitHub Pages để sau (nếu cần chia sẻ link / cập nhật không cài lại).
+
+### 8c. Chế độ nhẹ + app chạy thẳng (anh chốt 2026-12-22)
+- Thêm CHẾ ĐỘ NHẸ (mặc định trong APK): không WebXR. Nền = camera sau qua `getUserMedia`; xoay nhìn = cảm biến hướng (DeviceOrientation, 3 bậc tự do); ma bay tự do quanh người chơi theo hướng; khu mới = đếm bước chân (đi ≥ 6 bước thật sau khi hiện GO); không nhận sàn, không đo độ cao (bỏ tạm dừng cầu thang, thay bằng tạm dừng khi bước nhanh liên tục).
+- APK chạy THẲNG game bằng WebView trong app (đọc file từ assets qua WebViewAssetLoader), không máy chủ, không mở Chrome, không thông báo, toàn màn hình. Xin quyền camera trong app.
+- Giữ chế độ AR đầy đủ (WebXR, cần Chrome) làm dự phòng.
+- Điều kiện khu mới ở chế độ nhẹ (CHỐT 2026-12-22, anh duyệt): đạt CẢ 3 — (1) bộ đếm bước của Android (TYPE_STEP_DETECTOR qua cầu nối WebView, quyền "Hoạt động thể chất") báo ≥ 6 bước; (2) nhịp đều trong ≥ 3 giây, 1.3–2.6 bước/giây; (3) camera thấy cảnh tiến về phía trước (so khung hình thu nhỏ: giãn nở/trôi ngang tích lũy), nhún tại chỗ chỉ rung lên xuống nên không qua. Ngoại lệ nghiêng về người chơi: ≥ 12 bước đều đặn thì cho qua dù camera chưa xác nhận. Từ chối quyền đếm bước → dùng cách đếm cũ + điều kiện camera.
+- Rà lại toàn bộ chữ trong game cho phổ thông, tự nhiên, bớt máy móc (anh yêu cầu 2026-12-22).

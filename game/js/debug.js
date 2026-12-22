@@ -11,6 +11,18 @@ const CSS = `
 
 const n2 = v => (Number.isFinite(v) ? v.toFixed(2) : '-');
 
+// Two short lines: speed (fps avg + worst frame over the last 2 s) and load (draw calls, triangles, programs, live ghosts / projectiles).
+export function perfLines(world, game) {
+  const P = world.perf;
+  let ghosts = 0;
+  if (game) for (const g of game.ghosts) if (g.hp > 0) ghosts++;
+  const proj = game && game.boss ? game.boss.projectiles.length : 0;
+  return [
+    `FPS ${P.fps.toFixed(0)} avg ${P.avgMs.toFixed(1)}ms worst ${P.worst.toFixed(0)}ms q=${world.quality}`,
+    `calls ${P.calls} tris ${(P.tris / 1000).toFixed(1)}k prog ${P.programs} geo ${P.geos} tex ${P.texs} ghosts ${ghosts} proj ${proj}`,
+  ];
+}
+
 export function createDebugPanel({ world, game, visible = false }) {
   const root = game.hud.root;
   const style = document.createElement('style');
@@ -35,10 +47,11 @@ export function createDebugPanel({ world, game, visible = false }) {
     }
     const v = world.getViewer().position, fr = f.reject, b = game.boss;
     const lines = [
+      ...perfLines(world, game),
       `xr ${d.mode || '?'} / ${d.refType || '-'}  t=${world.time.toFixed(0)}s`,
       `feat ${d.features || '-'}`,
       `track ok=${+world.tracking.ok} emu=${+!!d.emulated} stuck=${+!!d.emulatedStuck} nopose=${d.noPoseFrames || 0}/${d.frames || 0}`,
-      `hit-src ${d.sources ?? '-'}/${d.rays ?? '-'}  hit/s ${rate.total.toFixed(0)} horiz/s ${rate.horiz.toFixed(0)}${h.loose ? ' LOOSE' : ''}`,
+      `hit-src ${d.sources ?? "-"}/${d.rays ?? "-"}${d.hitStopped ? " STOP(floor ok)" : ""}  hit/s ${rate.total.toFixed(0)} horiz/s ${rate.horiz.toFixed(0)}${h.loose ? ' LOOSE' : ''}`,
       `hits ${h.total} horiz ${h.horiz} lastY ${n2(h.lastY)}`,
       `head y ${n2(v.y)} (start ${n2(d.headY0)})`,
       `floor lvl ${n2(f.level)} known=${+f.levelKnown} votes=${f.votes}`,
