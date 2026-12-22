@@ -11,7 +11,8 @@ import { startBoss } from './boss.js';
 
 export const PLAYER_HP = 100, AREAS = 5;
 const CLEAR_SECONDS = 1.2, NEED_STEPS = 4, NEW_AREA_DIST = 2;
-const TRACK_HINT = 'Đưa máy chậm lại để máy nhận lại vị trí.', STAIRS_HINT = 'Đứng yên một chút để chơi tiếp.';
+const TRACK_HINT = 'Cầm máy chậm lại một chút.', STAIRS_HINT = 'Đứng yên một chút.';
+const FAST_HINT = 'Đi chậm lại một chút.', WALK_HINT = 'Đi bộ vài bước tới trước.'; // light mode
 const NO_POINTS = []; // locate() input outside the play state (no per-frame array)
 
 export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
@@ -21,6 +22,8 @@ export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
   const resetFns = []; // boss cleanup etc.: run on lose and on restart
   const area = createArea();
   const steps = createSteps(world);
+  const light = world.mode === 'light' ? world.light : null; // light mode: new areas come from the walk check (walk.js), not from positions
+  if (light && light.walk.source !== 'sim') steps.onFootfall = () => light.walk.onStep('web');
   const ghosts = [];
   const sources = [() => ghosts]; // target lists the gun aims at (step 5 adds boss parts + projectiles)
   const targets = [];
@@ -172,6 +175,7 @@ export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
     game.state = 'go';
     hud.stamp('GO', { blink: true });
     goMark = steps.mark();
+    if (light) light.walk.begin();
     log('GO shown');
   }
 
@@ -181,7 +185,9 @@ export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
   // One short hint line, by priority: tracking lost > stairs pause > "aim at the floor" (spawner / boss).
   function noticeText() {
     if (!world.tracking.ok) return world.tracking.everOk ? TRACK_HINT : '';
+    if (world.guard.ext) return FAST_HINT;
     if (world.guard.stairs) return STAIRS_HINT;
+    if (light && game.state === 'go') return WALK_HINT;
     if (game.state === 'play' && spawner.hint) return spawner.hint;
     if (game.boss && game.boss.hint) return game.boss.hint;
     return '';
@@ -222,7 +228,8 @@ export function createGame({ world, hudEl, audio, startHp = PLAYER_HP }) {
         break;
       case 'go':
         // New area = >= 2 m outside every cleared zone AND real steps since GO appeared
-        if (!world.paused && area.isNew(v.position, NEW_AREA_DIST, world.floor.level) && steps.since(goMark) >= NEED_STEPS) startArea(game.areaIdx + 1);
+        if (light) { if (!world.paused && light.walk.passed()) { light.walk.end(); startArea(game.areaIdx + 1); } }
+        else if (!world.paused && area.isNew(v.position, NEW_AREA_DIST, world.floor.level) && steps.since(goMark) >= NEED_STEPS) startArea(game.areaIdx + 1);
         break;
       default: break;
     }

@@ -28,17 +28,20 @@ abstract class CopyGameAssets extends DefaultTask {
 
 // -PtwaStandalone=true: the APK carries the game and serves it from 127.0.0.1 (no URL needed).
 def standalone = (project.findProperty('twaStandalone') ?: 'false').toString() == 'true'
+// -PtwaWebView=true: the APK runs the game in its own WebView (light mode): no server, no Chrome. This is what build_apk.ps1 -Standalone builds.
+def webView = (project.findProperty('twaWebView') ?: 'false').toString() == 'true'
 // Port the local server tries first (it may move up two ports if busy; MainActivity uses the real one).
 def localPort = 47651
 
 // Start URL comes from -PtwaUrl; its origin is also written into the asset statement.
-def twaUrl = standalone ? "http://127.0.0.1:${localPort}/game/".toString()
+def twaUrl = webView ? 'https://appassets.androidplatform.net/assets/game/index.html'
+        : standalone ? "http://127.0.0.1:${localPort}/game/".toString()
         : (project.findProperty('twaUrl') ?: 'https://example.github.io/san-ma/game/').toString()
 def twaUri = new URI(twaUrl)
 // -PtwaAllowLocal=true permits http://localhost test builds (phone reaches the PC via `adb reverse`)
 def allowLocal = (project.findProperty('twaAllowLocal') ?: 'false').toString() == 'true'
 def isLocal = allowLocal && twaUri.scheme == 'http' && (twaUri.host == 'localhost' || twaUri.host == '127.0.0.1')
-if (!standalone && ((twaUri.scheme != 'https' && !isLocal) || twaUri.host == null)) {
+if (!standalone && !webView && ((twaUri.scheme != 'https' && !isLocal) || twaUri.host == null)) {
     throw new GradleException("twaUrl must be an https URL, got: ${twaUrl}")
 }
 def twaOrigin = "${twaUri.scheme}://${twaUri.host}" + (twaUri.port > 0 ? ":${twaUri.port}" : '')
@@ -88,7 +91,15 @@ android {
         }
     }
 
-    if (standalone) {
+    if (webView) {
+        sourceSets {
+            main {
+                // WebView variant: its own manifest (CAMERA + ACTIVITY_RECOGNITION, WebActivity) and Java
+                manifest.srcFile 'src/webview/AndroidManifest.xml'
+                java.srcDir 'src/webview/java'
+            }
+        }
+    } else if (standalone) {
         sourceSets {
             main {
                 // Standalone replaces the manifest and adds the server/launcher Java code
@@ -111,10 +122,14 @@ android {
 }
 
 dependencies {
-    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    if (webView) {
+        implementation 'androidx.webkit:webkit:1.11.0' // WebViewAssetLoader
+    } else {
+        implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.5.0'
+    }
 }
 
-if (standalone) {
+if (standalone || webView) {
     // Single source of truth stays in <repo>/game; it is copied into the generated assets at build time.
     def copyGameAssets = tasks.register('copyGameAssets', CopyGameAssets) {
         gameDir.set(rootProject.layout.projectDirectory.dir('../game'))

@@ -2,7 +2,8 @@
 # Sets tool paths for this process only (no PATH/registry changes). Full log goes to a file.
 param(
     [string]$Url,
-    [switch]$Standalone,
+    [switch]$Standalone,       # game bundled, runs in the app's own WebView (light mode) - the default way to build
+    [switch]$StandaloneChrome, # older variant: bundled game + local server + Chrome (WebXR)
     [string]$Out,
     [string]$Package,
     [switch]$AllowLocal,
@@ -13,9 +14,11 @@ param(
 $ErrorActionPreference = "Stop"
 # -AllowLocal: test build for http://localhost via `adb reverse` (Chrome treats localhost as secure; TWA falls back to a Custom Tab)
 $okLocal = $AllowLocal -and ($Url -match '^http://(localhost|127\.0\.0\.1)(:\d+)?/')
-if ($Standalone -and $Url) { throw "-Standalone does not take -Url" }
-if (-not $Standalone -and -not $Url) { throw "Give -Url https://... or use -Standalone" }
-if (-not $Standalone -and ($Url -notmatch '^https://') -and -not $okLocal) { throw "Url must start with https:// (TWA requires HTTPS); use -AllowLocal for http://localhost test builds" }
+$Bundled = $Standalone -or $StandaloneChrome
+if ($Bundled -and $Url) { throw "-Standalone / -StandaloneChrome do not take -Url" }
+if ($Standalone -and $StandaloneChrome) { throw "Use either -Standalone or -StandaloneChrome" }
+if (-not $Bundled -and -not $Url) { throw "Give -Url https://... or use -Standalone" }
+if (-not $Bundled -and ($Url -notmatch '^https://') -and -not $okLocal) { throw "Url must start with https:// (TWA requires HTTPS); use -AllowLocal for http://localhost test builds" }
 
 $Repo    = Split-Path -Parent $PSScriptRoot
 $Twa     = Join-Path $Repo "android-twa"
@@ -41,10 +44,10 @@ python -I (Join-Path $Tools "seed_gradle_dist.py") $env:GRADLE_USER_HOME (Join-P
 if ($LASTEXITCODE -ne 0) { throw "could not seed Gradle distribution" }
 
 $gradleArgs = @("assembleRelease", "--console=plain", "--no-daemon")
-if ($Standalone) { $gradleArgs += "-PtwaStandalone=true" } else { $gradleArgs += "-PtwaUrl=$Url" }
+if ($Standalone) { $gradleArgs += "-PtwaWebView=true" } elseif ($StandaloneChrome) { $gradleArgs += "-PtwaStandalone=true" } else { $gradleArgs += "-PtwaUrl=$Url" }
 if ($Package) { $gradleArgs += "-PtwaPackage=$Package" }
 # Standalone builds get an auto versionCode (minutes since 2026-01-01, always rising) so each build installs over the last.
-if (-not $VersionCode -and $Standalone) { $VersionCode = [int](((Get-Date) - (Get-Date -Year 2026 -Month 1 -Day 1 -Hour 0 -Minute 0 -Second 0)).TotalMinutes) }
+if (-not $VersionCode -and $Bundled) { $VersionCode = [int](((Get-Date) - (Get-Date -Year 2026 -Month 1 -Day 1 -Hour 0 -Minute 0 -Second 0)).TotalMinutes) }
 if ($VersionCode) { $gradleArgs += "-PtwaVersionCode=$VersionCode" }
 if ($VersionName) { $gradleArgs += "-PtwaVersionName=$VersionName" }
 if ($okLocal) { $gradleArgs += "-PtwaAllowLocal=true" }
@@ -52,7 +55,7 @@ if ($okLocal) { $gradleArgs += "-PtwaAllowLocal=true" }
 $apkOut = Join-Path $Twa "app\build\outputs\apk\release\app-release.apk"
 if (Test-Path $apkOut) { Remove-Item $apkOut -Force }
 
-$what = if ($Standalone) { "standalone (game bundled)" } else { $Url }
+$what = if ($Standalone) { "WebView (game bundled, light mode)" } elseif ($StandaloneChrome) { "standalone + Chrome (game bundled)" } else { $Url }
 Write-Host "Building APK for $what (log: $Log)"
 if ($VersionCode) { Write-Host "versionCode $VersionCode" }
 $t0 = Get-Date

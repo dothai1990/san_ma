@@ -11,7 +11,8 @@ const LEAD = 0.12; // s: aim a little ahead of a flying projectile
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-export function createAutopilot({ world, sim, game, nofire = false }) {
+// light (light mode test): sim = {state, bounds} from light.js; while GO shows the bot does what ?walkmode says (forward|bounce|spin|fast|still).
+export function createAutopilot({ world, sim, game, nofire = false, light = null }) {
   const st = sim.state, R = sim.bounds;
   const eye = new THREE.Vector3(), probe = { x: 0, y: 0, z: 0 };
   let target = null, ready = 0, dest = null;
@@ -75,6 +76,8 @@ export function createAutopilot({ world, sim, game, nofire = false }) {
 
   return {
     update(dt) {
+      if (light) light.simSet(game.state === 'go' ? light.walkMode : 'still');
+      if (light && game.state === 'go') return;
       if (game.state === 'boss') { dest = null; bossStep(dt); return; }
       if (game.state === 'play' || game.state === 'clear') {
         dest = null;

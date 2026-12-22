@@ -12,6 +12,7 @@ export function createGuard(world) {
   let baseline = null, winY = 0, winT = 0, moving = false, unstable = 0, stable = 0, stairs = false, lostLogged = false;
   const g = {
     stairs: false,
+    ext: false, // light mode: fast stepping pause (set by light.js, there is no height sensing)
     paused: false,
     update(dt, y) {
       if (!world.tracking.ok) { // tracking pause: height readings are not trustworthy, restart the stairs logic afterwards
@@ -30,8 +31,8 @@ export function createGuard(world) {
       else if (stairs && stable > EXIT_S) { stairs = false; baseline = y; log('stairs resume (y', y.toFixed(2) + ')'); }
       if (!stairs && !moving && !off) baseline += (y - baseline) * Math.min(1, dt / BASE_TC); // follow slow drift only
       g.stairs = stairs;
-      g.paused = stairs;
-      return stairs;
+      g.paused = stairs || g.ext;
+      return g.paused;
     },
   };
   return g;

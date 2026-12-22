@@ -61,6 +61,17 @@ export function createDebugPanel({ world, game, visible = false }) {
       `floor rej unseen=${fr.unseen} h=${fr.height} path=${fr.path}`,
       `       dist=${sp.rej.distance} cone=${sp.rej.cone}`,
     ];
+    if (world.mode === 'light' && world.light) {
+      const L = world.light, wk = L.walk, V = L.diag;
+      lines.length = 0;
+      lines.push(...perfLines(world, game),
+        `mode=light t=${world.time.toFixed(0)}s  ${game.state} a${game.areaIdx}`,
+        `orient ${V.orientSrc} ev=${V.orientEvents}/${V.absEvents}`,
+        `steps src=${wk.source} since GO=${wk.stepsSince} total=${wk.total}`,
+        `rhythm ok=${+wk.rhythmOk} run=${wk.runSteps} ${wk.runDur.toFixed(1)}s ${wk.runRate.toFixed(2)}/s fast=${+wk.fast}`,
+        `visual fwd=${wk.visRate.toFixed(2)}/s score=${wk.visScore.toFixed(1)} ok=${+wk.visOk} poor=${+wk.poor} tex=${(1 - wk.texFrac).toFixed(2)}`,
+        `pass=${+wk.passed()}  spawn air=${sp.air}`);
+    }
     if (b) lines.push(`boss ${b.state} floating=${+!!b.floating}`);
     panel.textContent = lines.join('\n');
   }

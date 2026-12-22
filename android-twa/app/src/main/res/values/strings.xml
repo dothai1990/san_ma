@@ -1,11 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Săn Ma</string>
-    <!-- Standalone build only -->
-    <string name="notif_channel">Máy chủ game</string>
+    <!-- WebView variant -->
+    <string name="msg_permissions">Săn Ma cần camera để chơi, và đếm bước chân khi bạn đi bộ.</string>
+    <string name="btn_continue">Tiếp tục</string>
+    <string name="msg_camera_settings">Bật camera cho Săn Ma trong Cài đặt.</string>
+    <!-- Chrome + local server variant only -->
+    <string name="notif_channel">Trò chơi</string>
     <string name="notif_title">Săn Ma đang chạy</string>
-    <string name="notif_text">Chạm để quay lại game</string>
+    <string name="notif_text">Chạm để quay lại</string>
     <string name="notif_stop">Tắt</string>
     <string name="msg_no_chrome">Máy chưa có Chrome. Cài Chrome rồi mở lại Săn Ma.</string>
-    <string name="msg_server_fail">Chưa mở được game. Thử mở lại app.</string>
+    <string name="msg_server_fail">Chưa mở được. Thử mở lại ứng dụng.</string>
 </resources>

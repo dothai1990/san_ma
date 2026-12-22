@@ -9,6 +9,8 @@
 :root{--ink:#2b1b14;--paper:#fff7ea;--coral:#ff5a5f;--coral-d:#d93f45}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#1a1220;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;pointer-events:none}
+#cam[hidden]{display:none}
 #stage{position:fixed;inset:0}
 #stage canvas{display:block;width:100%;height:100%}
 
@@ -34,6 +36,7 @@ html,body{margin:0;height:100%;background:#1a1220;font-family:system-ui,-apple-s
 </style>
 </head>
 <body>
+<video id="cam" playsinline muted autoplay hidden></video>
 <div id="stage"></div>
 
 <div id="hud" hidden>
@@ -42,7 +45,7 @@ html,body{margin:0;height:100%;background:#1a1220;font-family:system-ui,-apple-s
 
 <div id="start">
   <h1>Săn ma</h1>
-  <p>Tìm và bắt ma ngay trong nhà bạn.</p>
+  <p>Tìm và bắt ma trong nhà.</p>
   <p id="note"></p>
   <button class="btn" id="go" type="button">Bắt đầu</button>
   <button class="btn alt" id="sim" type="button" hidden>Chơi thử</button>

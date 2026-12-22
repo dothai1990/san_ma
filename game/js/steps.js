@@ -16,6 +16,7 @@ export function createSteps(world) {
     total: 0, // DeviceMotion / simulator steps
     pathTotal: 0, // viewer-path steps (fallback)
     motionEvents: 0,
+    onFootfall: null, // optional (t) callback for every raw footfall (light mode rhythm check)
     mark() { const p = world.getViewer().position; return { n: s.total, f: s.pathTotal, x: p.x, z: p.z, t: world.time }; },
     since(m) {
       const p = world.getViewer().position;
@@ -76,6 +77,7 @@ export function createSteps(world) {
     // upward crossing of the threshold = one footfall
     if (prevSm < THRESH && sm >= THRESH && t - lastStep > MIN_GAP) {
       lastStep = t;
+      if (s.onFootfall) s.onFootfall(t);
       recent.push(t);
       recent = recent.filter(x => t - x < 2);
       if (recent.length >= 3) {

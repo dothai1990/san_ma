@@ -5,15 +5,17 @@ import { initShared, addLights } from './characters.js';
 import { createFloor } from './floor.js';
 import { createGuard } from './guard.js';
 
-export function createWorld({ container, isSim = false }) {
+export function createWorld({ container, isSim = false, mode = null }) {
+  // mode: 'light' = camera video + orientation (light.js); anything else = AR / simulator as before
+  const light = mode === 'light';
   // AR (phone): no MSAA and pixel ratio 1 (the XR framebuffer is scaled by xr.js; MSAA on the camera-feed overlay costs fill rate for little gain).
-  const renderer = new THREE.WebGLRenderer({ antialias: isSim, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isSim ? 1.5 : 1));
+  const renderer = new THREE.WebGLRenderer({ antialias: isSim && !light, alpha: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, light ? 1.5 : isSim ? 1.5 : 1)); // light: transparent canvas over the camera video, no MSAA
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.xr.enabled = true;
+  renderer.xr.enabled = !light;
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
@@ -31,6 +33,8 @@ export function createWorld({ container, isSim = false }) {
 
   const world = {
     renderer, scene, camera, isSim,
+    mode: light ? 'light' : isSim ? 'sim' : 'ar',
+    light: null, // set by light.js
     floor: createFloor(),
     time: 0, // seconds since start (advances every frame)
     frame: null, // current XRFrame in AR, null in the simulator
